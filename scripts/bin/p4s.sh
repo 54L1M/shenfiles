@@ -137,8 +137,9 @@ run_sync() {
       # Determine action and stage file
       local action
       case "$status" in
-        " M") action="Update"; git add "$file" ;;
-        "A ") action="Add"; git add "$file" ;;
+        " M" | "M " | "MM") action="Update"; git add "$file" ;;
+        # " A" is `git add -N` (intent to add), "AM" is added then edited again.
+        "A " | " A" | "AM") action="Add"; git add "$file" ;;
         " D" | "D ") action="Remove"; git rm "$file" ;;
         "??") action="Add"; git add "$file" ;;
         *) p4_warn "Skipping unhandled status '$status' for file '$file'"; continue ;;

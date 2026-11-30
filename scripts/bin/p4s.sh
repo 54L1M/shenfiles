@@ -141,6 +141,12 @@ run_sync() {
         # " A" is `git add -N` (intent to add), "AM" is added then edited again.
         "A " | " A" | "AM") action="Add"; git add "$file" ;;
         " D" | "D ") action="Remove"; git rm "$file" ;;
+        # Renames are listed as "old -> new": stage both sides, name the new one.
+        "R " | " R" | "RM")
+          action="Rename"
+          git add -A -- "${file%% -> *}" "${file##* -> }"
+          file="${file##* -> }"
+          ;;
         "??") action="Add"; git add "$file" ;;
         *) p4_warn "Skipping unhandled status '$status' for file '$file'"; continue ;;
       esac

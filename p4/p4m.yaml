@@ -101,3 +101,9 @@ dsago:
       commands:
         - "make test"
     - name: claude
+
+salesforce:
+  path: ~/Documents/Workstation/In2Dialog/i2d-salesforce-package/
+  windows: *dev
+  extra_windows:
+    - name: claude

@@ -3,14 +3,12 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/colors/colors.sh"
+source "$SCRIPT_DIR/../lib/utils/utils.sh"
 
 export PATH="$HOME/Downloads/google-cloud-sdk/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 
-KUBECTL_CMD=""
-for _p in "/opt/homebrew/bin/kubectl" "/usr/local/bin/kubectl" "$(command -v kubectl 2>/dev/null)"; do
-    [[ -x "$_p" ]] && KUBECTL_CMD="$_p" && break
-done
+KUBECTL_CMD="$(p4_find_kubectl)"
 
 function show_help() {
     p4_header "p4k - Kubernetes Context & Namespace Switcher"

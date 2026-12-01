@@ -37,6 +37,7 @@ It symlinks the executables from `bin/` into `~/.local/bin/`, the libraries from
 | [`p4p`](#p4psh) | Start and stop Cloud SQL proxies |
 | [`p4l`](#p4lsh) | Tail logs from proxies, pods and tmux server windows |
 | [`p4v`](#p4vsh) | Read-only status dashboard for a VPS |
+| [`p4b`](#p4bsh) | List blog posts, publish one from the vault to the blog repo |
 | [`p4n`](#p4nsh) | Scaffold a new project with a Nix flake and direnv |
 | [`bbox`](#bboxsh) | Encrypt and decrypt a file with a passphrase |
 | [`walls`](#wallssh) | Pick and set the Hyprland wallpaper (PC only) |
@@ -234,6 +235,27 @@ One picker over every log source it can find: Cloud SQL proxy logs written by `p
 - `p4l pod [pod-name]`: stream a pod's logs.
 
 **Options:** `-n, --lines <N>` history lines (default 50); `--since <duration>` for pods, e.g. `5m`; `--ns <namespace>`.
+
+---
+
+### `p4b.sh`
+
+**Blog Publisher**
+
+Posts are written in the vault (`BoxBox/Blog/Posts/<post>/index.md`) and published from the Hugo repo (`54L1M.io/content/posts/`). `p4b` shows both sides and moves a post across.
+
+**Usage:**
+
+- `p4b` / `p4b ls`: every post in the vault and the blog, with its date and draft status on each side, and whether the two copies are in sync, differ, or exist on one side only.
+- `p4b publish [post]`: set `date` and `draft` in the vault copy, copy the folder to the blog repo, commit only that post, and push. The Gitea runner builds and serves it. Without a post name it opens an fzf picker.
+- `p4b pull [post]`: the other direction, for a fix made directly in the repo. Copies the blog's folder over the vault copy after showing which files differ. It only adds and overwrites; files that exist only in the vault are kept. `-y` skips the confirmation.
+- `p4b diff [post]`: show how the vault copy differs from the blog copy.
+
+**Publish options:** `-d, --date <YYYY-MM-DD>`; `--draft` pushes it with `draft: true`; `-n, --no-push` stops after the commit; `-y, --yes` skips the confirmation.
+
+**Date and draft:** publishing removes `draft: true`. A post that is not live yet gets today's date; a post that is already live keeps its date, so re-publishing after an edit does not move it. `--draft` leaves the date alone.
+
+**Paths:** override with `P4B_VAULT_POSTS` and `P4B_BLOG_REPO`. Needs `yq`, `rsync` and `git`; `fzf` for the picker.
 
 ---
 

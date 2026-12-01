@@ -3,6 +3,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/colors/colors.sh"
+source "$SCRIPT_DIR/../lib/utils/utils.sh"
 
 CONFIG_FILE="$HOME/.config/p4/p4g"
 export PATH="$HOME/Downloads/google-cloud-sdk/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
@@ -25,27 +26,18 @@ function show_help() {
 }
 
 function load_config() {
-    if [[ ! -f "$CONFIG_FILE" ]]; then
-        p4_warn "Config not found: $CONFIG_FILE"
-        p4_tip "Creating a starter config — edit it to add your projects"
-        mkdir -p "$(dirname "$CONFIG_FILE")"
-        cat > "$CONFIG_FILE" << 'EOF'
+    p4_config_init "$CONFIG_FILE" << 'EOF' || p4_tip "Edit it to add your projects"
 # p4g - GCloud Project Config
 # Add one line per project alias: P4G_PROJECT_<ALIAS>=<gcp-project-id>
 # Optional account override:      P4G_ACCOUNT_<ALIAS>=<email>
 
-P4G_PROJECT_I2D="my-gcp-project-id"
-P4G_ACCOUNT_I2D="me@example.com"
+P4G_PROJECT_WORK="my-gcp-project-id"
+P4G_ACCOUNT_WORK="me@example.com"
 
 # Default account used when no per-project account is set
 P4G_DEFAULT_ACCOUNT="me@example.com"
 EOF
-        p4_success "Created: $CONFIG_FILE"
-    fi
-    set -a
-    # shellcheck source=/dev/null
-    source "$CONFIG_FILE"
-    set +a
+    p4_config_source "$CONFIG_FILE"
 }
 
 function get_project_aliases() {

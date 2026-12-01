@@ -1,0 +1,52 @@
+#compdef p4b
+
+# Posts on one side: every folder under the posts root that holds an index.md.
+_p4b_posts() {
+  local root="${P4B_VAULT_POSTS:-$HOME/Documents/pf4/BoxBox/Blog/Posts}"
+  [[ "$1" == blog ]] && root="${P4B_BLOG_REPO:-$HOME/Documents/pf4/54L1M.io}/content/posts"
+  local -a posts
+  [[ -d "$root" ]] && posts=(${(f)"$(cd "$root" && find . -name index.md -not -path '*/.*' 2>/dev/null | sed -e 's|^\./||' -e 's|/index\.md$||')"})
+  _describe 'post' posts
+}
+_p4b_blog_posts() { _p4b_posts blog }
+
+_p4b() {
+  local state
+
+  _arguments -C \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '1:command:->commands' \
+    '*::arg:->args' && return 0
+
+  case $state in
+    commands)
+      local -a completions=(
+        'ls:List posts in the vault and the blog'
+        'publish:Copy a post to the blog repo, commit and push'
+        'pull:Copy a post from the blog repo back to the vault'
+        'diff:Show how the vault copy differs from the blog copy'
+      )
+      _describe 'p4b commands' completions
+      ;;
+    args)
+      case ${line[1]} in
+        publish|pub)
+          _arguments \
+            '(-d --date)'{-d,--date}'[Publish date]:YYYY-MM-DD:' \
+            '--draft[Push it as a draft]' \
+            '(-n --no-push)'{-n,--no-push}'[Copy and commit, do not push]' \
+            '(-y --yes)'{-y,--yes}'[Do not ask for confirmation]' \
+            '1:post:_p4b_posts'
+          ;;
+        pull)
+          _arguments \
+            '(-y --yes)'{-y,--yes}'[Do not ask for confirmation]' \
+            '1:post:_p4b_blog_posts'
+          ;;
+        diff) _arguments '1:post:_p4b_posts' ;;
+      esac
+      ;;
+  esac
+}
+
+_p4b "$@"

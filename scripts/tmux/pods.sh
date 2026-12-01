@@ -4,16 +4,14 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/colors/colors.sh"
+source "$SCRIPT_DIR/../lib/utils/utils.sh"
 
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 
 cd "$HOME" 2>/dev/null
 
-KUBECTL_CMD=""
-for _p in "/opt/homebrew/bin/kubectl" "/usr/local/bin/kubectl" "$(command -v kubectl 2>/dev/null)"; do
-    [[ -x "$_p" ]] && KUBECTL_CMD="$_p" && break
-done
+KUBECTL_CMD="$(p4_find_kubectl)"
 
 [[ -z "$KUBECTL_CMD" ]] && echo "" && exit 0
 

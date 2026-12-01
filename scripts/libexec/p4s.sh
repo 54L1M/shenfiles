@@ -84,9 +84,11 @@ run_sync() {
       local status
       local file
       local commit_message
+      local paths
 
       status=${line:0:2}
       file=${line:3}
+      paths=("$file")
 
       # Determine action and stage file
       local action
@@ -94,11 +96,15 @@ run_sync() {
         " M" | "M " | "MM") action="Update"; git add "$file" ;;
         # " A" is `git add -N` (intent to add), "AM" is added then edited again.
         "A " | " A" | "AM") action="Add"; git add "$file" ;;
-        " D" | "D ") action="Remove"; git rm "$file" ;;
+        " D") action="Remove"; git rm -q "$file" ;;
+        "D ") action="Remove" ;;   # already staged with git rm
         # Renames are listed as "old -> new": stage both sides, name the new one.
         "R " | " R" | "RM")
           action="Rename"
-          git add -A -- "${file%% -> *}" "${file##* -> }"
+          paths=("${file%% -> *}" "${file##* -> }")
+          # The old path is already gone from the index; staging the new one
+          # also picks up edits made after the rename ("RM").
+          git add -A -- "${paths[1]}"
           file="${file##* -> }"
           ;;
         "??") action="Add"; git add "$file" ;;
@@ -113,7 +119,9 @@ run_sync() {
       fi
 
       p4_info "Committing: $(p4_highlight "$commit_message")"
-      git commit -m "$commit_message"
+      # Commit this entry's paths only. Anything else that is already staged
+      # stays staged and gets its own commit when the loop reaches it.
+      git commit -m "$commit_message" -- "${paths[@]}"
     done <<< "$changes"
   fi
 

@@ -73,4 +73,4 @@ The package lists are the source of truth; this is only where to look.
 
 ## Scripts
 
-`scripts/bin/` holds the `p4*` tools (tmux sessions, project environments, repository sync, Cloud SQL proxy, VPS status), `shensync` (commit and push this repo's changes file by file) and the setup scripts. Each one is described in the [Scripts README](./scripts/README.md).
+`scripts/bin/` holds the `p4*` tools (tmux sessions, project environments, repository sync, Cloud SQL proxy, VPS status) and the setup scripts. Each one is described in the [Scripts README](./scripts/README.md).

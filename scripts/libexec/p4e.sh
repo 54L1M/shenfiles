@@ -13,6 +13,7 @@ LIB_DIR="$BASE_DIR/lib"
 
 # Source the color utilities
 source "$LIB_DIR/colors/colors.sh"
+source "$LIB_DIR/utils/utils.sh"
 
 # Configuration
 CONFIG_FILE="$HOME/.config/p4/p4e.yaml"
@@ -70,25 +71,10 @@ function show_help() {
 # PRE-FLIGHT
 # ==========================================
 
-# Check required tools are installed
-function check_dependencies() {
-  local missing_deps=()
-
-  command -v yq  >/dev/null 2>&1 || missing_deps+=("yq")
-  command -v fzf >/dev/null 2>&1 || missing_deps+=("fzf")
-
-  if [ ${#missing_deps[@]} -gt 0 ]; then
-    p4_error "Missing required dependencies: ${missing_deps[*]}"
-    p4_tip "Please install missing tools and try again"
-    exit 1
-  fi
-}
-
-# Write a commented example config to CONFIG_FILE
+# Write a commented example config to CONFIG_FILE when there is none.
+# Returns 1 when it had to create one.
 function create_example_config() {
-  mkdir -p "$(dirname "$CONFIG_FILE")"
-
-  cat > "$CONFIG_FILE" << 'EOF'
+  p4_config_init "$CONFIG_FILE" << 'EOF'
 # p4e Projects Configuration
 # Each key maps a project name to its root directory. p4e expects an
 # `ENV/` folder inside that path holding your profile templates:
@@ -110,21 +96,14 @@ ats:
 bot:
   path: ~/projects/bot
 EOF
-
-  p4_success "Created example config at: $CONFIG_FILE"
 }
 
 # Ensure a config exists; create an example one if it doesn't.
 # Returns 1 when it had to create one, so callers can stop and let the user edit.
 function check_config() {
-  if [ ! -f "$CONFIG_FILE" ]; then
-    p4_warn "Config file not found: $CONFIG_FILE"
-    p4_step "Creating example configuration..."
-    create_example_config
-    p4_tip "Edit it to match your projects, then re-run."
-    return 1
-  fi
-  return 0
+  create_example_config && return 0
+  p4_tip "Edit it to match your projects, then re-run."
+  return 1
 }
 
 # ==========================================
@@ -469,13 +448,8 @@ function link_project() {
 
 # Edit the configuration file (creating an example first if missing)
 function edit_config() {
-  [ -f "$CONFIG_FILE" ] || create_example_config
-
-  local editor="${EDITOR:-nvim}"
-  command -v "$editor" >/dev/null 2>&1 || editor="vi"
-
-  p4_info "Opening config with: $editor"
-  "$editor" "$CONFIG_FILE"
+  create_example_config || true
+  p4_edit_file "$CONFIG_FILE"
 }
 
 # ==========================================
@@ -548,7 +522,7 @@ function parse_args() {
 }
 
 function main() {
-  check_dependencies
+  p4_require yq fzf
   parse_args "$@"
 }
 

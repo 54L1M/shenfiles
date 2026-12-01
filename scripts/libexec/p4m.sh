@@ -13,6 +13,7 @@ LIB_DIR="$BASE_DIR/lib"
 
 # Source the color utilities
 source "$LIB_DIR/colors/colors.sh"
+source "$LIB_DIR/utils/utils.sh"
 
 # Configuration
 CONFIG_FILE="$HOME/.config/p4/p4m.yaml"
@@ -49,36 +50,9 @@ function show_help() {
   p4_tip "Run 'p4m edit' to configure your sessions"
 }
 
-# Check dependencies
-function check_dependencies() {
-  local missing_deps=()
-
-  if ! command -v tmux >/dev/null 2>&1; then
-    missing_deps+=("tmux")
-  fi
-
-  if ! command -v yq >/dev/null 2>&1; then
-    missing_deps+=("yq")
-  fi
-
-  if [ ${#missing_deps[@]} -gt 0 ]; then
-    p4_error "Missing required dependencies: ${missing_deps[*]}"
-    p4_tip "Please install missing tools and try again"
-    exit 1
-  fi
-}
-
 # Check if config file exists
 function check_config() {
-  if [ ! -f "$CONFIG_FILE" ]; then
-    p4_error "Config file not found: $CONFIG_FILE"
-    p4_step "Creating example configuration..."
-    
-    # Create config directory
-    mkdir -p "$(dirname "$CONFIG_FILE")"
-    
-    # Create example config
-    cat > "$CONFIG_FILE" << 'EOF'
+  p4_config_init "$CONFIG_FILE" << 'EOF' && return 0
 # p4m Sessions Configuration
 # Each session defines a development environment.
 #
@@ -142,12 +116,8 @@ quickstart:
     - name: code
       editor: true
 EOF
-
-    p4_success "Created example config at: $CONFIG_FILE"
-    p4_tip "Edit the config to match your projects"
-    return 1
-  fi
-  return 0
+  p4_tip "Edit the config to match your projects"
+  return 1
 }
 
 # Get session configuration using yq
@@ -535,19 +505,7 @@ function kill_session() {
 
 # Edit configuration file
 function edit_config() {
-  if [ ! -f "$CONFIG_FILE" ]; then
-    p4_step "Creating config directory..."
-    mkdir -p "$(dirname "$CONFIG_FILE")"
-  fi
-
-  # Use user's preferred editor
-  local editor="${EDITOR:-nvim}"
-  if ! command -v "$editor" >/dev/null 2>&1; then
-    editor="vi"
-  fi
-
-  p4_info "Opening config with: $editor"
-  "$editor" "$CONFIG_FILE"
+  p4_edit_file "$CONFIG_FILE"
 }
 
 # Parse command line arguments
@@ -637,8 +595,7 @@ function parse_args() {
 
 # Main function
 function main() {
-  # Check dependencies first
-  check_dependencies
+  p4_require tmux yq
 
   # If no arguments, show help
   if [ $# -eq 0 ]; then

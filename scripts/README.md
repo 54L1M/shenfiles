@@ -170,7 +170,7 @@ Switches the active gcloud project, and the account that goes with it, from an `
 - `p4g login`: run `gcloud auth login` and the application-default login.
 - `p4g status` (alias `s`): show the current project and account.
 
-**Configuration (`~/.config/p4/p4g`):** one line per alias. A starter file is created on first run.
+**Configuration (`~/.config/p4/p4g` — gitignored):** one line per alias. A starter file is created on first run. It holds account emails and project IDs, so it is gitignored (`p4/p4g`) and set up on each machine.
 
 ```
 P4G_PROJECT_<ALIAS>="<gcp-project-id>"

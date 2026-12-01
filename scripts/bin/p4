@@ -33,7 +33,7 @@ function list_modules() {
 }
 
 function show_help() {
-    p4_header "p4 — P4ndaFace Script Suite"
+    p4_header "p4 — PandaF4ce Script Suite"
     p4_info "Usage: p4 [tool] [args...]"
     echo
     p4_title "Available Tools:"

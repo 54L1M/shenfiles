@@ -3,6 +3,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/colors/colors.sh"
+source "$SCRIPT_DIR/../lib/utils/utils.sh"
 
 CONFIG_FILE="$HOME/.config/p4/p4v"
 
@@ -10,11 +11,7 @@ CONFIG_FILE="$HOME/.config/p4/p4v"
 # Holds the server IP and (optionally) the sudo password. Gitignored — see
 # .gitignore entry `p4/p4v`. Auto-created with a starter template on first run.
 function load_config() {
-    if [[ ! -f "$CONFIG_FILE" ]]; then
-        p4_warn "Config not found: $CONFIG_FILE"
-        p4_tip "Creating a starter config — edit it to add your server(s)"
-        mkdir -p "$(dirname "$CONFIG_FILE")"
-        cat > "$CONFIG_FILE" << 'EOF'
+    if ! p4_config_init "$CONFIG_FILE" << 'EOF'
 # p4v - VPS Status Config
 # GITIGNORED — safe place for the server IP and (optionally) the sudo password.
 #
@@ -35,14 +32,11 @@ P4V_USER=""
 # P4V_PORT_WEB="22"
 # P4V_SUDO_PASS_WEB=""
 EOF
-        p4_success "Created: $CONFIG_FILE"
+    then
         p4_tip "Add your server, then re-run: p4v"
         exit 0
     fi
-    set -a
-    # shellcheck source=/dev/null
-    source "$CONFIG_FILE"
-    set +a
+    p4_config_source "$CONFIG_FILE"
 }
 
 # List configured server aliases (`default` when P4V_HOST is set, plus any P4V_HOST_<ALIAS>).
@@ -112,15 +106,9 @@ function ssh_opts() {
     [[ -n "$SSH_KEY" ]]  && _opts+=(-i "$SSH_KEY")
 }
 
-# The remote collector. Emits tagged lines ("SEC|", "KV|", "SVC|", "DOK|",
-# "JAIL|", "FW|", "NOTE|") consumed by render(). Sudo password arrives as the
-# P4V_SUDO_PASS env var (via printf %q on the ssh command line) so the script
-# body below stays a fully-literal, quoted heredoc.
-function run_remote() {
-    local pass="$1" opts
-    ssh_opts opts
-    ssh "${opts[@]}" "${SSH_USER}@${SSH_HOST}" \
-        "P4V_SUDO_PASS=$(printf '%q' "$pass") bash -s" <<'REMOTE'
+# Shell functions that both remote scripts below start with. Kept in one
+# place and sent ahead of each script's own body.
+REMOTE_COMMON=$(cat <<'REMOTE'
 _sudo() {
     if [ -n "$P4V_SUDO_PASS" ]; then
         echo "$P4V_SUDO_PASS" | sudo -S -p '' "$@" 2>/dev/null
@@ -128,6 +116,35 @@ _sudo() {
         sudo -n "$@" 2>/dev/null
     fi
 }
+
+# NixOS ACME: one directory per certificate under /var/lib/acme. The files are
+# not readable without root, so ask the local web server what it actually serves.
+# Prints "name|days|expiry-date" per certificate.
+acme_certs() {
+    for d in /var/lib/acme/*/; do
+        name=$(basename "$d")
+        [ "$name" = acme-challenge ] && continue
+        exp=$(curl -svI --max-time 8 --resolve "$name:443:127.0.0.1" "https://$name" 2>&1 \
+            | sed -n 's/^\*  *expire date: //p' | head -1)
+        exp_s=$(date -d "$exp" +%s 2>/dev/null)
+        if [ -n "$exp" ] && [ -n "$exp_s" ]; then
+            echo "$name|$(( (exp_s - $(date +%s)) / 86400 ))|$(date -d "$exp" +%Y-%m-%d)"
+        else
+            echo "$name|?|not served on port 443"
+        fi
+    done
+}
+REMOTE
+)
+
+# The remote collector. Emits tagged lines ("SEC|", "KV|", "SVC|", "DOK|",
+# "JAIL|", "FW|", "NOTE|") consumed by render(). Sudo password arrives as the
+# P4V_SUDO_PASS env var (via printf %q on the ssh command line) so the script
+# body below stays a fully-literal, quoted heredoc.
+function run_remote() {
+    local pass="$1" opts
+    ssh_opts opts
+    { printf '%s\n' "$REMOTE_COMMON"; cat <<'REMOTE'
 
 # ── Host & uptime ──
 echo "SEC|Host & Uptime"
@@ -272,23 +289,6 @@ else
 fi
 
 # ── TLS certificates ──
-# NixOS ACME: one directory per certificate under /var/lib/acme. The files are
-# not readable without root, so ask the local web server what it actually serves.
-# Prints "name|days|expiry-date" per certificate.
-acme_certs() {
-    for d in /var/lib/acme/*/; do
-        name=$(basename "$d")
-        [ "$name" = acme-challenge ] && continue
-        exp=$(curl -svI --max-time 8 --resolve "$name:443:127.0.0.1" "https://$name" 2>&1 \
-            | sed -n 's/^\*  *expire date: //p' | head -1)
-        exp_s=$(date -d "$exp" +%s 2>/dev/null)
-        if [ -n "$exp" ] && [ -n "$exp_s" ]; then
-            echo "$name|$(( (exp_s - $(date +%s)) / 86400 ))|$(date -d "$exp" +%Y-%m-%d)"
-        else
-            echo "$name|?|not served on port 443"
-        fi
-    done
-}
 echo "SEC|TLS Certificates"
 if command -v certbot >/dev/null 2>&1; then
     certout=$(_sudo certbot certificates 2>/dev/null)
@@ -346,6 +346,8 @@ fi
 
 exit 0
 REMOTE
+    } | ssh "${opts[@]}" "${SSH_USER}@${SSH_HOST}" \
+        "P4V_SUDO_PASS=$(printf '%q' "$pass") bash -s"
 }
 
 # Remote cert renewal. Lists certbot certs, renews any expired or expiring
@@ -354,15 +356,7 @@ REMOTE
 function run_remote_certs() {
     local pass="$1" opts
     ssh_opts opts
-    ssh "${opts[@]}" "${SSH_USER}@${SSH_HOST}" \
-        "P4V_SUDO_PASS=$(printf '%q' "$pass") bash -s" <<'REMOTE'
-_sudo() {
-    if [ -n "$P4V_SUDO_PASS" ]; then
-        echo "$P4V_SUDO_PASS" | sudo -S -p '' "$@" 2>/dev/null
-    else
-        sudo -n "$@" 2>/dev/null
-    fi
-}
+    { printf '%s\n' "$REMOTE_COMMON"; cat <<'REMOTE'
 # Same as _sudo but keeps stderr — certbot reports renewal errors there.
 _sudo_err() {
     if [ -n "$P4V_SUDO_PASS" ]; then
@@ -374,23 +368,6 @@ _sudo_err() {
 
 THRESHOLD=30
 
-# NixOS ACME: one directory per certificate under /var/lib/acme. The files are
-# not readable without root, so ask the local web server what it actually serves.
-# Prints "name|days|expiry-date" per certificate.
-acme_certs() {
-    for d in /var/lib/acme/*/; do
-        name=$(basename "$d")
-        [ "$name" = acme-challenge ] && continue
-        exp=$(curl -svI --max-time 8 --resolve "$name:443:127.0.0.1" "https://$name" 2>&1 \
-            | sed -n 's/^\*  *expire date: //p' | head -1)
-        exp_s=$(date -d "$exp" +%s 2>/dev/null)
-        if [ -n "$exp" ] && [ -n "$exp_s" ]; then
-            echo "$name|$(( (exp_s - $(date +%s)) / 86400 ))|$(date -d "$exp" +%Y-%m-%d)"
-        else
-            echo "$name|?|not served on port 443"
-        fi
-    done
-}
 
 echo "SEC|TLS Certificates"
 if ! command -v certbot >/dev/null 2>&1 && [ -d /var/lib/acme ]; then
@@ -522,6 +499,8 @@ fi
 
 exit 0
 REMOTE
+    } | ssh "${opts[@]}" "${SSH_USER}@${SSH_HOST}" \
+        "P4V_SUDO_PASS=$(printf '%q' "$pass") bash -s"
 }
 
 # ── Rendering ─────────────────────────────────────────────────────────────────

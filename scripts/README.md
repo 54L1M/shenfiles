@@ -41,7 +41,6 @@ It symlinks the executables from `bin/` into `~/.local/bin/`, the libraries from
 | [`p4n`](#p4nsh) | Scaffold a new project with a Nix flake and direnv |
 | [`bbox`](#bboxsh) | Encrypt and decrypt a file with a passphrase |
 | [`walls`](#wallssh) | Pick and set the Hyprland wallpaper (PC only) |
-| [`shensync`](#shensyncsh) | Older dotfiles-only version of `p4s` |
 | [`setup.sh`](#setupsh), [`create_dirs.sh`](#create_dirssh) | New-machine bootstrap |
 | [`tmux/`](#tmuxmenussh) | Menus, pickers and status-bar segments |
 
@@ -132,7 +131,7 @@ A utility for swapping `.env` profiles per project across deployment environment
 
 **Generalized Repository Synchronizer**
 
-A flexible script to automate the process of staging, committing, and pushing changes for any git repository. It works by creating a separate commit for each changed file, similar to `shensync.sh`.
+A flexible script to automate the process of staging, committing, and pushing changes for any git repository. It works by creating a separate commit for each changed file.
 
 **What it does:**
 
@@ -400,14 +399,6 @@ New images pushed to the walls repo show up after `nix flake update walls` and a
 
 ---
 
-### `shensync.sh`
-
-**Dotfiles Sync (older)**
-
-The original version of `p4s`, fixed to this repository: one commit per changed file (`Update <file>`, `Add <file>`, `Remove <file>`), then a push. It does not handle the `nix` submodule. Prefer `p4 update`.
-
----
-
 ### `create_dirs.sh`
 
 **Directory Structure Initializer**
@@ -421,7 +412,7 @@ A personal script to create a predefined directory structure within `~/Documents
 The tools source two files from `lib/`:
 
 - `lib/colors/colors.sh`: the oshen color palette and the output helpers every script uses (`p4_header`, `p4_info`, `p4_success`, `p4_warn`, `p4_error`, `p4_step`, `p4_cmd`, `p4_die`, `p4_confirm`).
-- `lib/utils/utils.sh`: general helpers for git state, files and paths, strings, processes, network checks and dates.
+- `lib/utils/utils.sh`: the two git helpers `p4s` uses (current branch, is this a repository).
 
 ## Adding a script
 

@@ -4,6 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/colors/colors.sh"
+source "$SCRIPT_DIR/../lib/utils/utils.sh"
 
 # Where posts are written (the vault) and where they are published from (the
 # Hugo repo). Both hold one folder per post with an index.md inside.
@@ -41,11 +42,7 @@ show_help() {
 }
 
 check_dependencies() {
-  local missing=() dep
-  for dep in yq rsync git; do
-    command -v "$dep" >/dev/null 2>&1 || missing+=("$dep")
-  done
-  [ ${#missing[@]} -eq 0 ] || p4_die "Missing required dependencies: ${missing[*]}"
+  p4_require yq rsync git
   [ -d "$VAULT_POSTS" ] || p4_die "Vault posts folder not found: $VAULT_POSTS"
   [ -d "$BLOG_POSTS" ] || p4_die "Blog posts folder not found: $BLOG_POSTS"
 }
@@ -276,6 +273,13 @@ cmd_publish() {
     p4_confirm "Go ahead?" || { p4_info "Cancelled. Nothing was changed."; exit 0; }
   fi
 
+  # Take in what the remote has first, so the push at the end is not refused.
+  if $push; then
+    p4_step "Fetching from remote..."
+    git fetch --quiet origin
+    git_pull_rebase
+  fi
+
   fm_set "$src/index.md" "$date" "$draft"
   mkdir -p "$dst"
   rsync -a --delete --exclude .DS_Store "$src/" "$dst/"
@@ -298,7 +302,7 @@ cmd_publish() {
   fi
   p4_step "Pushing to origin/$branch..."
   if ! git push origin "$branch"; then
-    p4_error "Push failed. The commit is in $BLOG_REPO; pull there and push again."
+    p4_error "Push failed. The commit is in $BLOG_REPO; push it from there."
     exit 1
   fi
   p4_success "Pushed. The Gitea runner builds and serves it from here."

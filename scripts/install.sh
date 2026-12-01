@@ -77,6 +77,7 @@ DOTFILES_DIR=$(dirname "$SCRIPT_DIR")
 SCRIPTS_DIR="$DOTFILES_DIR/scripts"
 BIN_DIR="$SCRIPTS_DIR/bin"
 LIB_DIR="$SCRIPTS_DIR/lib"
+LIBEXEC_DIR="$SCRIPTS_DIR/libexec"
 COMPLETIONS_DIR="$SCRIPTS_DIR/completions"
 
 # Destination directory for symlinks (typically in PATH)
@@ -199,6 +200,37 @@ create_symlinks() {
   done < <("$FIND" "$source_dir" $find_pattern -not -path "*/\.*")
 }
 
+# The p4 tools live in libexec/ and are run by bin/p4. Give each one its short
+# name (p4m, p4s, ...) as a symlink to bin/p4, which looks at the name it was
+# called by.
+link_p4_short_names() {
+  local force_install="$1" module name target_path
+
+  p4_step "Linking p4 short names to: $BIN_DIR/p4"
+  for module in "$LIBEXEC_DIR"/p4*.sh; do
+    [ -f "$module" ] || continue
+    name=$(basename "$module" .sh)
+    target_path="$INSTALL_DIR/$name"
+
+    if [ -L "$target_path" ] && [ "$(readlink "$target_path")" = "$BIN_DIR/p4" ] && [ "$force_install" != true ]; then
+      p4_info "Skipping $name (already correctly linked)"
+      ((SKIPPED_COUNT++))
+    elif [ -L "$target_path" ]; then
+      # An old link, e.g. to bin/p4m.sh from before the tools moved to libexec.
+      ln -sfn "$BIN_DIR/p4" "$target_path"
+      p4_info "Updated symlink: $name -> $BIN_DIR/p4"
+      ((UPDATED_COUNT++))
+    elif [ -e "$target_path" ]; then
+      p4_warn "File $name already exists (not a symlink), left alone"
+      ((SKIPPED_COUNT++))
+    else
+      ln -s "$BIN_DIR/p4" "$target_path"
+      p4_info "Created symlink: $name -> $BIN_DIR/p4"
+      ((CREATED_COUNT++))
+    fi
+  done
+}
+
 # Function to get all installed custom tools
 get_installed_tools() {
   local tools=()
@@ -216,6 +248,17 @@ get_installed_tools() {
     done < <("$FIND" "$BIN_DIR" -type f -executable -not -path "*/\.*")
   fi
   
+  # p4 short names (p4m, p4s, ...) that point at bin/p4
+  if [ -d "$LIBEXEC_DIR" ]; then
+    for module in "$LIBEXEC_DIR"/p4*.sh; do
+      [ -f "$module" ] || continue
+      target_path="$INSTALL_DIR/$(basename "$module" .sh)"
+      if [ -L "$target_path" ] && [ "$(readlink "$target_path")" = "$BIN_DIR/p4" ]; then
+        tools+=("$(basename "$module" .sh)")
+      fi
+    done
+  fi
+
   # Check lib directory tools
   if [ -d "$LIB_DIR" ]; then
     while IFS= read -r script; do
@@ -515,6 +558,7 @@ main() {
     # Create symlinks for scripts in bin directory
     p4_title "Creating script symlinks"
     create_symlinks "$BIN_DIR" "$FORCE_INSTALL"
+    link_p4_short_names "$FORCE_INSTALL"
 
     create_symlinks "$LIB_DIR" "$FORCE_INSTALL"
     # # Handle subdirectories in bin (like P4ndaMux)

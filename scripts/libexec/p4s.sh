@@ -72,15 +72,20 @@ run_sync() {
 
   # Check for changes
   p4_info "Checking for local changes..."
-  local changes
-  changes=$(git status --porcelain)
+  # -z gives one NUL-ended entry per change with the path as it is, so names
+  # with spaces or quotes work. A rename is two entries: the new path, then
+  # the old one.
+  local entries=() i=0
+  mapfile -d '' entries < <(git status --porcelain -z)
 
-  if [ -z "$changes" ]; then
+  if [ ${#entries[@]} -eq 0 ]; then
     p4_success "No local changes to commit."
   else
     # Per-file commit logic
     p4_step "Committing changes file-by-file..."
-    while IFS= read -r line; do
+    while [ "$i" -lt ${#entries[@]} ]; do
+      local line="${entries[$i]}"
+      i=$((i + 1))
       local status
       local file
       local commit_message
@@ -89,25 +94,33 @@ run_sync() {
       status=${line:0:2}
       file=${line:3}
       paths=("$file")
+      local untracked_only=false
 
       # Determine action and stage file
       local action
       case "$status" in
-        " M" | "M " | "MM") action="Update"; git add "$file" ;;
+        " M" | "M " | "MM") action="Update"; git add -- "$file" ;;
         # " A" is `git add -N` (intent to add), "AM" is added then edited again.
-        "A " | " A" | "AM") action="Add"; git add "$file" ;;
-        " D") action="Remove"; git rm -q "$file" ;;
-        "D ") action="Remove" ;;   # already staged with git rm
-        # Renames are listed as "old -> new": stage both sides, name the new one.
+        "A " | " A" | "AM") action="Add"; git add -- "$file" ;;
+        " D") action="Remove"; git rm -q -- "$file" ;;
+        "D ")   # already staged with git rm
+          action="Remove"
+          # `git rm --cached` leaves the file on disk (a file that is now
+          # ignored). A commit limited to that path would read the file back
+          # in and find nothing to commit, so this one is committed below
+          # from a copy of HEAD's index with just this path removed.
+          [ -e "$file" ] && untracked_only=true
+          ;;
+        # A rename: this entry is the new path, the next one is the old path.
         "R " | " R" | "RM")
           action="Rename"
-          paths=("${file%% -> *}" "${file##* -> }")
+          paths=("${entries[$i]}" "$file")
+          i=$((i + 1))
           # The old path is already gone from the index; staging the new one
           # also picks up edits made after the rename ("RM").
-          git add -A -- "${paths[1]}"
-          file="${file##* -> }"
+          git add -A -- "$file"
           ;;
-        "??") action="Add"; git add "$file" ;;
+        "??") action="Add"; git add -- "$file" ;;
         *) p4_warn "Skipping unhandled status '$status' for file '$file'"; continue ;;
       esac
 
@@ -121,8 +134,17 @@ run_sync() {
       p4_info "Committing: $(p4_highlight "$commit_message")"
       # Commit this entry's paths only. Anything else that is already staged
       # stays staged and gets its own commit when the loop reaches it.
-      git commit -m "$commit_message" -- "${paths[@]}"
-    done <<< "$changes"
+      if $untracked_only; then
+        local tmp_index
+        tmp_index=$(mktemp)
+        GIT_INDEX_FILE="$tmp_index" git read-tree HEAD
+        GIT_INDEX_FILE="$tmp_index" git rm -q --cached -- "$file"
+        GIT_INDEX_FILE="$tmp_index" git commit -q -m "$commit_message"
+        rm -f "$tmp_index"
+      else
+        git commit -m "$commit_message" -- "${paths[@]}"
+      fi
+    done
   fi
 
   # Push only when there is something the remote does not have

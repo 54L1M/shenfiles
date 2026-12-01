@@ -5,7 +5,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOTFILES_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-BIN_DIR="$(cd "$SCRIPT_DIR/../bin" && pwd)"
+CMD_DIR="$(cd "$SCRIPT_DIR/../libexec" && pwd)"
 source "$SCRIPT_DIR/../lib/colors/colors.sh"
 
 SELF="$SCRIPT_DIR/menus.sh"
@@ -28,14 +28,14 @@ case "$CMD" in
       "Session Manager"  s  "display-popup -E -w 60% -h 60% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] Sessions ' 'bash $SELF session_manager'" \
       "Window Manager"   w  "display-popup -E -w 70% -h 70% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] Windows ' 'bash $SELF window_manager'" \
       "" \
-      "Start SQL Proxy"  p  "display-popup -E -w 40% -h 40% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] Start Proxy ' 'bash $BIN_DIR/p4p.sh start'" \
-      "Stop SQL Proxy"   x  "display-popup -E -w 40% -h 40% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] Stop Proxy ' 'bash $BIN_DIR/p4p.sh stop'" \
-      "K8s Context"      k  "display-popup -E -w 50% -h 50% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] K8s Context ' 'bash $BIN_DIR/p4k.sh ctx'" \
-      "K8s Pods"         o  "display-popup -E -w 80% -h 80% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] K8s Pods ' 'bash $BIN_DIR/p4k.sh pods'" \
-      "GCloud Project"   g  "display-popup -E -w 40% -h 40% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] GCloud Project ' 'bash $BIN_DIR/p4g.sh proj'" \
-      "Environment"      e  "display-popup -E -w 50% -h 60% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] Environment ' 'TMUX_PANE=#{pane_id} bash $BIN_DIR/p4e.sh switch'" \
+      "Start SQL Proxy"  p  "display-popup -E -w 40% -h 40% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] Start Proxy ' 'bash $CMD_DIR/p4p.sh start'" \
+      "Stop SQL Proxy"   x  "display-popup -E -w 40% -h 40% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] Stop Proxy ' 'bash $CMD_DIR/p4p.sh stop'" \
+      "K8s Context"      k  "display-popup -E -w 50% -h 50% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] K8s Context ' 'bash $CMD_DIR/p4k.sh ctx'" \
+      "K8s Pods"         o  "display-popup -E -w 80% -h 80% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] K8s Pods ' 'bash $CMD_DIR/p4k.sh pods'" \
+      "GCloud Project"   g  "display-popup -E -w 40% -h 40% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] GCloud Project ' 'bash $CMD_DIR/p4g.sh proj'" \
+      "Environment"      e  "display-popup -E -w 50% -h 60% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] Environment ' 'TMUX_PANE=#{pane_id} bash $CMD_DIR/p4e.sh switch'" \
       "" \
-      "Logs"             l  "display-popup -E -w 70% -h 70% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] Logs ' 'bash $BIN_DIR/p4l.sh'" \
+      "Logs"             l  "display-popup -E -w 70% -h 70% -T '#[align=centre,fg=${P4_OSHEN_PEACH}] Logs ' 'bash $CMD_DIR/p4l.sh'" \
       "Dotfiles"         d  "run-shell 'bash $SELF dotfiles_menu'" \
       "" \
       "Exit"             q  ""
@@ -72,7 +72,7 @@ case "$CMD" in
         ;;
       new)
         # p4m creates the layout and switches to it
-        bash "$BIN_DIR/p4m.sh" "$name"
+        bash "$CMD_DIR/p4m.sh" "$name"
         ;;
     esac
     ;;

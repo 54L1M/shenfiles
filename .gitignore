@@ -2,6 +2,7 @@ tmux/plugins/
 .DS_Store
 zsh/.zcomp*
 zsh/.zsh_*
+p4/p4g
 p4/p4p
 p4/p4v
 p4/pinned-sessions*

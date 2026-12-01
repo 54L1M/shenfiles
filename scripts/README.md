@@ -4,11 +4,13 @@ This directory contains a collection of custom scripts to automate and simplify 
 
 | Directory | What it holds |
 |---|---|
-| `bin/` | The tools themselves. Installed into `~/.local/bin` without the `.sh` extension |
+| `bin/` | What goes on the PATH: `p4`, the one entry point for the p4 tools, plus the standalone scripts (`bbox`, `walls`, bootstrap). Installed into `~/.local/bin` without the `.sh` extension |
+| `libexec/` | The p4 tools, one module per file (`p4m.sh`, `p4s.sh`, ...). Not on the PATH; `p4` runs them |
 | `completions/` | Zsh completions, installed as `~/.zsh/completions/_<name>` |
 | `lib/` | Shared shell libraries the tools source: colors and output helpers, general utilities |
 | `tmux/` | Status-bar segments and popup menus, called from `tmux/tmux.conf` |
 | `install.sh` | The installer for the Mac |
+| `check.sh` | Smoke check: everything parses and every tool starts (`p4 check`) |
 
 **Note on Configuration:** All `p4*` scripts store their configuration files in a central directory: `~/.config/p4/` (the `p4/` directory of this repo).
 
@@ -20,7 +22,7 @@ This directory contains a collection of custom scripts to automate and simplify 
 ./scripts/install.sh
 ```
 
-It symlinks the executables from `bin/` into `~/.local/bin/`, the libraries from `lib/` into `~/.local/lib/`, and the completions into `~/.zsh/completions/`. It also has options for forcing updates and uninstalling scripts; see `./scripts/install.sh --help`.
+It symlinks the executables from `bin/` into `~/.local/bin/`, a short name for each p4 tool (`p4m`, `p4s`, ...) to `bin/p4`, the libraries from `lib/` into `~/.local/lib/`, and the completions into `~/.zsh/completions/`. It also has options for forcing updates and uninstalling scripts; see `./scripts/install.sh --help`.
 
 **PC (NixOS).** There is no install step. Home Manager creates the same symlinks from the lists in `nix/hosts/pc/home.nix`. A new script, completion or library file must be added to those lists, or it will not be linked on the PC.
 
@@ -52,15 +54,16 @@ Every tool accepts `-h` / `--help`.
 
 **Root Command**
 
-Lists every `p4*` tool with its one-line description, and runs one by its suffix. The description comes from the `# P4_DESC:` comment at the top of each script, so a new script shows up here without further wiring.
+The one entry point of the suite. Every p4 tool is a module in `libexec/`, and `p4` lists them and runs them. `p4 m` and `p4m` are the same thing: the short names are symlinks to `p4`, which looks at the name it was called by. The description in the list comes from the `# P4_DESC:` comment at the top of each module, so a new file in `libexec/` shows up here without further wiring.
 
 **Usage:**
 
 - `p4` or `p4 list`: show all tools.
-- `p4 <suffix> [args]`: run a tool, e.g. `p4 m mapper` is `p4m mapper`.
-- `p4 fzf`: pick a tool interactively, with its source as the preview.
+- `p4 <letter> [args]`: run a tool, e.g. `p4 m mapper` is `p4m mapper`.
+- `p4 fzf`: pick a tool interactively, with its help text as the preview.
 - `p4 edit`: open `~/.config/p4/` in `$EDITOR`.
 - `p4 update`: sync the dotfiles (runs `p4s shen`).
+- `p4 check`: smoke check (`scripts/check.sh`). Parses every script and completion, asks each tool for its help text, and checks each has its short name on the PATH. Changes nothing; run it after editing a tool or the shared lib.
 
 ---
 
@@ -246,7 +249,7 @@ Posts are written in the vault (`BoxBox/Blog/Posts/<post>/index.md`) and publish
 **Usage:**
 
 - `p4b` / `p4b ls`: every post in the vault and the blog, with its date and draft status on each side, and whether the two copies are in sync, differ, or exist on one side only.
-- `p4b publish [post]`: set `date` and `draft` in the vault copy, copy the folder to the blog repo, commit only that post, and push. The Gitea runner builds and serves it. Without a post name it opens an fzf picker.
+- `p4b publish [post]`: pull what the remote has, set `date` and `draft` in the vault copy, copy the folder to the blog repo, commit only that post, and push. The Gitea runner builds and serves it. Without a post name it opens an fzf picker.
 - `p4b pull [post]`: the other direction, for a fix made directly in the repo. Copies the blog's folder over the vault copy after showing which files differ. It only adds and overwrites; files that exist only in the vault are kept. `-y` skips the confirmation.
 - `p4b diff [post]`: show how the vault copy differs from the blog copy.
 
@@ -412,11 +415,18 @@ A personal script to create a predefined directory structure within `~/Documents
 The tools source two files from `lib/`:
 
 - `lib/colors/colors.sh`: the oshen color palette and the output helpers every script uses (`p4_header`, `p4_info`, `p4_success`, `p4_warn`, `p4_error`, `p4_step`, `p4_cmd`, `p4_die`, `p4_confirm`).
-- `lib/utils/utils.sh`: the two git helpers `p4s` uses (current branch, is this a repository).
+- `lib/utils/utils.sh`: what the tools share, so no module carries its own copy. Source it after `colors.sh`.
+  - `p4_require <cmd>...`: stop with a message when a command is not installed.
+  - `p4_config_init <file>`: create a starter config from the text on stdin when the file is missing; returns 1 when it had to.
+  - `p4_config_source <file>`: load a `KEY=value` config and export what it sets.
+  - `p4_edit_file <file>`: open a file in `$EDITOR`.
+  - `p4_find_kubectl`: the path of `kubectl`, also for the tmux status bar.
+  - `git_pull_rebase`: after a fetch, rebase onto the remote with uncommitted edits stashed; used by `p4s` and `p4b` before pushing.
+  - `git_current_branch`, `git_is_repo`: the two git helpers `p4s` uses.
 
 ## Adding a script
 
-1. Put it in `bin/` as `p4<letter>.sh`, make it executable, and source `lib/colors/colors.sh`.
+1. Put it in `libexec/` as `p4<letter>.sh` and source `lib/colors/colors.sh`. It works as `p4 <letter>` straight away, with no install step.
 2. Add a `# P4_DESC: ...` comment near the top so `p4` lists it.
 3. Optionally add a completion file in `completions/` with the tool's name.
-4. Mac: run `./scripts/install.sh`. PC: add the script, and the completion if there is one, to the lists in `nix/hosts/pc/home.nix` and rebuild.
+4. For the short name (`p4<letter>`) and the completion. Mac: run `./scripts/install.sh`. PC: add the name to `p4Tools`, and the completion if there is one to `completions`, in `nix/hosts/pc/home.nix` and rebuild.

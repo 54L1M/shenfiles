@@ -2,17 +2,42 @@
 
 # Cloud SQL Proxy Manager
 # P4_DESC: Cloud SQL Proxy — start/stop GCP database tunnels in background tmux sessions
-# Usage: cloud_sql_proxy.sh {start|stop} [db_profile]
+# Usage: p4p {start|stop} [db_profile]
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/../lib/colors/colors.sh"
+source "$SCRIPT_DIR/../lib/utils/utils.sh"
 
 ENV_FILE="$HOME/.config/p4/p4p"
 PROXY_BINARY_PATH="$HOME/.local/bin/cloud-sql-proxy"
 
+show_help() {
+    p4_header "p4p - Cloud SQL Proxy Manager"
+    p4_info "Usage: p4p {start|stop} [profile]"
+    echo
+    p4_title "Commands:"
+    p4_cmd "start" "[profile]" "Start a proxy in a background tmux session and stream its log"
+    p4_cmd "stop" "[profile]" "Stop a running proxy (C-x kills the selected one, C-a kills all)"
+    p4_cmd "-h, --help" "" "Show this help"
+    echo
+    p4_title "Notes:"
+    p4_example "Without a profile, both commands open an fzf picker."
+    p4_example "Closing the log view leaves the proxy running."
+    echo
+    p4_title "Config:"
+    p4_info "  $ENV_FILE  (gitignored)"
+    p4_info "  DB_INSTANCE_<PROFILE>=<project:region:instance>"
+    p4_info "  DB_PORT_<PROFILE>=<local port>   (default 5433)"
+}
+
+case "${1:-}" in
+    ""|-h|--help|help) show_help; exit 0 ;;
+esac
+
+p4_require tmux
+
 # 1. Load Configuration
-if [ -f "$ENV_FILE" ]; then
-    set -a
-    source "$ENV_FILE"
-    set +a
-fi
+[ -f "$ENV_FILE" ] && p4_config_source "$ENV_FILE"
 
 # Helper: Select Profile
 select_profile() {
@@ -71,7 +96,7 @@ case "$1" in
     fi
 
     if [ -z "$INSTANCE" ]; then
-        echo "Error: No instance configured for $TARGET_PROFILE"
+        p4_error "No instance configured for $TARGET_PROFILE"
         read -p "Press enter to exit"
         exit 1
     fi
@@ -132,5 +157,11 @@ case "$1" in
         fi
         sleep 1
     fi
+    ;;
+
+  *)
+    p4_error "Unknown command: $1"
+    show_help
+    exit 1
     ;;
 esac

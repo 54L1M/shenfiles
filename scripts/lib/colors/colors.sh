@@ -46,6 +46,7 @@ export P4_BG_BLUE="\033[48;2;171;218;220m"   # teal
 export P4_BG_MAGENTA="\033[48;2;195;160;216m" # lavender
 export P4_BG_CYAN="\033[48;2;122;184;212m"   # sky
 export P4_BG_WHITE="\033[48;2;241;250;238m"  # text/cream
+export P4_BG_STEEL="\033[48;2;69;123;157m"   # steel, the header bar
 
 # Text modifiers (rendering attributes, not colors)
 export P4_BOLD="\033[1m"
@@ -71,6 +72,8 @@ P4_USE_COLORS=1
 if [ -n "${NO_COLOR:-}" ] || [ -n "${P4_NO_COLOR:-}" ] || [ ! -t 1 ]; then
   P4_USE_COLORS=0
 fi
+# Colour even when the output is not a terminal, e.g. inside an fzf preview.
+[ -n "${P4_FORCE_COLOR:-}" ] && P4_USE_COLORS=1
 
 p4_disable_colors() { P4_USE_COLORS=0; }
 p4_enable_colors()  { [ -t 1 ] && P4_USE_COLORS=1; }
@@ -90,7 +93,7 @@ p4_color() {
 p4_header() {
   local text="${1:-}"
   if p4_colors_enabled; then
-    echo -e "${P4_BOLD}${P4_BG_BLUE}${P4_WHITE} ${text} ${P4_RESET}"
+    echo -e "${P4_BOLD}${P4_BG_STEEL}${P4_WHITE} ${text} ${P4_RESET}"
   else
     echo -e "=== ${text} ==="
   fi

@@ -3,6 +3,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/colors/colors.sh"
+source "$SCRIPT_DIR/../lib/utils/utils.sh"
 
 export PATH="$HOME/Downloads/google-cloud-sdk/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
@@ -28,12 +29,6 @@ function show_help() {
     p4_cmd "--ns" "<namespace>" "K8s namespace override"
 }
 
-function find_kubectl() {
-    for _p in "/opt/homebrew/bin/kubectl" "/usr/local/bin/kubectl" "$(command -v kubectl 2>/dev/null)"; do
-        [[ -x "$_p" ]] && echo "$_p" && return
-    done
-}
-
 function build_source_list() {
     # Proxy logs
     for logfile in /tmp/cloud-sql-proxy-*.log; do
@@ -45,7 +40,7 @@ function build_source_list() {
 
     # K8s pods
     local kubectl_cmd
-    kubectl_cmd=$(find_kubectl)
+    kubectl_cmd=$(p4_find_kubectl)
     if [[ -n "$kubectl_cmd" ]]; then
         local ns_flag=""
         [[ -n "$NAMESPACE" ]] && ns_flag="-n $NAMESPACE"
@@ -83,7 +78,7 @@ function tail_proxy() {
 function tail_pod() {
     local pod="$1"
     local kubectl_cmd
-    kubectl_cmd=$(find_kubectl)
+    kubectl_cmd=$(p4_find_kubectl)
 
     if [[ -z "$kubectl_cmd" ]]; then
         p4_error "kubectl not found"
@@ -117,7 +112,7 @@ function select_proxy() {
 
 function select_pod() {
     local kubectl_cmd
-    kubectl_cmd=$(find_kubectl)
+    kubectl_cmd=$(p4_find_kubectl)
     [[ -z "$kubectl_cmd" ]] && p4_error "kubectl not found" && exit 1
 
     local ns_flag=""
@@ -153,7 +148,7 @@ function interactive_select() {
     fi
 
     local kubectl_cmd
-    kubectl_cmd=$(find_kubectl)
+    kubectl_cmd=$(p4_find_kubectl)
 
     local selected
     selected=$(echo "$sources" | fzf \
@@ -168,7 +163,7 @@ function interactive_select() {
             esac
         ' \
         --preview-window=down:12:wrap \
-        --bind "ctrl-r:reload($(declare -f build_source_list P4M_CONFIG NAMESPACE find_kubectl); build_source_list)" \
+        --bind "ctrl-r:reload($(declare -f build_source_list P4M_CONFIG NAMESPACE p4_find_kubectl); build_source_list)" \
         --height=60% --reverse \
         --color="header:blue,prompt:yellow,pointer:red")
 

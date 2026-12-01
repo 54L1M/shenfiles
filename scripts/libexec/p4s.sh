@@ -65,6 +65,14 @@ run_sync() {
     exit 1
   fi
 
+  # A detached HEAD has no branch to push, and commits made on it are easy to
+  # lose. Stop before changing anything.
+  if [ -z "$(git branch --show-current)" ]; then
+    p4_error "Not on a branch (detached HEAD): $repo_path"
+    p4_tip "Switch to a branch there first, e.g. 'git switch master'."
+    exit 1
+  fi
+
   p4_step "Fetching from remote..."
   git fetch origin
 
@@ -259,8 +267,15 @@ main() {
     
     # Run in a subshell `(...)` so the directory changes and `exit 0`
     # inside run_sync don't prematurely terminate the whole script.
-    if ! ( run_sync "$sub_path" "$message_template" ); then
-        p4_error "Failed to sync submodule: $sub"
+    # Not inside `if`: bash ignores `set -e` in anything an `if` tests, so a
+    # failing git command in there would be skipped over and reported as success.
+    local rc=0
+    set +e
+    ( set -e; run_sync "$sub_path" "$message_template" )
+    rc=$?
+    set -e
+    if [ "$rc" -ne 0 ]; then
+        p4_error "Failed to sync submodule: $sub. The main repository was not synced."
         exit 1
     fi
   done

@@ -44,6 +44,9 @@ return {
 			-- Shell
 			sh = { "shfmt" },
 			bash = { "shfmt" },
+
+			-- Nix
+			nix = { "nixfmt" },
 		},
 		-- Configure formatters
 		formatters = {

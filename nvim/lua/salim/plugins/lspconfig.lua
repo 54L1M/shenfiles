@@ -95,6 +95,7 @@ return {
 			"bashls",
 			"clangd",
 			"ts_ls",
+			"nixd",
 		}
 
 		-- Loop to enable all servers

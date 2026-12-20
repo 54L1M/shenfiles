@@ -107,3 +107,26 @@ salesforce:
   windows: *dev
   extra_windows:
     - name: claude
+
+i2d-dev:
+  path: ~/Documents/Workstation/In2Dialog/i2d-developers/
+  windows:
+    - name: code
+      editor: true
+    - name: shell
+    - name: server
+      commands:
+        - "make docker-up"
+    - name: web
+      commands:
+        - "nvm use 22"
+    - name: claude
+
+i2d-site:
+  path: ~/Documents/Workstation/In2Dialog/i2d-site/
+  windows:
+    - name: code
+      editor: true
+    - name: shell
+    - name: server
+    - name: claude
